@@ -38,6 +38,7 @@ public final class VulkanViewTargets {
     }
 
     public boolean ensureTargets() { return attachments.ensure(state); }
+    public void releaseTransientAttachments() { attachments.close(); }
     public GpuBuffer drawList() { return lookup; }
 
     public void close() {

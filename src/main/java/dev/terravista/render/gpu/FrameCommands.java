@@ -26,6 +26,7 @@ public final class FrameCommands {
     public void beginFrame(VkCommandBuffer command) {
         if (borrowed != null) throw new IllegalStateException("TerraVista Render: Frame already begun");
         borrowed = command;
+        retirement.setRecording(true);
     }
     public void endFrame() {
         if (borrowed == null) throw new IllegalStateException("TerraVista Render: No frame begun");
@@ -34,6 +35,7 @@ public final class FrameCommands {
             work = false;
         }
         borrowed = null;
+        retirement.setRecording(immediate != null);
     }
 
     public VkCommandBuffer command() {
@@ -57,6 +59,7 @@ public final class FrameCommands {
                             .flags(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
                     check(vkBeginCommandBuffer(command, begin), "vkBeginCommandBuffer(immediate)");
                     immediate = command;
+                    retirement.setRecording(true);
                 } finally {
                     if (immediate == null) vkFreeCommandBuffers(device.device, device.commandPool, command);
                 }
@@ -83,6 +86,7 @@ public final class FrameCommands {
             submitted = command;
         } finally {
             if (submitted == null) vkFreeCommandBuffers(device.device, device.commandPool, command);
+            retirement.setRecording(borrowed != null);
         }
         finishImmediate();
     }

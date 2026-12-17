@@ -83,42 +83,47 @@ public final class ModelCatalog {
     private boolean captureNext() {
         var bake = bakes.poll();
         if (bake == null) return false;
-        int flags = capture.render(bake.state, scratch);
-        var faces = new ModelFacePixels[6];
-        for (int face = 0; face < 6; face++) {
-            long source = scratch + 256L * 8 * face;
-            int[] pixels = new int[256], depth = new int[256];
-            for (int pixel = 0; pixel < 256; pixel++) {
-                long value = MemoryUtil.memGetLong(source + pixel * 8L);
-                pixels[pixel] = (int) value;
-                depth[pixel] = (int) (value >>> 32);
-            }
-            faces[face] = new ModelFacePixels(pixels, depth, 16, 16);
-        }
-        ChunkSectionLayer layer = null;
-        if ((flags & 4) != 0) {
-            boolean translucent = false;
-            for (var face : faces) {
-                translucent |= FaceCoverage.translucentWhereWritten(face);
-                if (translucent) break;
-            }
-            if (translucent) layer = ChunkSectionLayer.TRANSLUCENT;
-            else {
-                boolean solid = true;
-                for (var face : faces) {
-                    solid &= FaceCoverage.opaqueWhereWritten(face);
-                    if (!solid) break;
+        try {
+            int flags = capture.render(bake.state, scratch);
+            var faces = new ModelFacePixels[6];
+            for (int face = 0; face < 6; face++) {
+                long source = scratch + 256L * 8 * face;
+                int[] pixels = new int[256], depth = new int[256];
+                for (int pixel = 0; pixel < 256; pixel++) {
+                    long value = MemoryUtil.memGetLong(source + pixel * 8L);
+                    pixels[pixel] = (int) value;
+                    depth[pixel] = (int) (value >>> 32);
                 }
-                layer = solid ? ChunkSectionLayer.SOLID : ChunkSectionLayer.CUTOUT;
+                faces[face] = new ModelFacePixels(pixels, depth, 16, 16);
             }
+            ChunkSectionLayer layer = null;
+            if ((flags & 4) != 0) {
+                boolean translucent = false;
+                for (var face : faces) {
+                    translucent |= FaceCoverage.translucentWhereWritten(face);
+                    if (translucent) break;
+                }
+                if (translucent) layer = ChunkSectionLayer.TRANSLUCENT;
+                else {
+                    boolean solid = true;
+                    for (var face : faces) {
+                        solid &= FaceCoverage.opaqueWhereWritten(face);
+                        if (!solid) break;
+                    }
+                    layer = solid ? ChunkSectionLayer.SOLID : ChunkSectionLayer.CUTOUT;
+                }
+            }
+            if (layer == null && (flags & 8) != 0) layer = ChunkSectionLayer.CUTOUT;
+            if (bake.state.is(BlockTags.LEAVES)) layer = foliageStyle == ClientOptions.FoliageStyle.DENSE
+                    ? ChunkSectionLayer.SOLID : ChunkSectionLayer.CUTOUT;
+            if (layer == null) layer = ChunkSectionLayer.SOLID;
+            var result = assemble(bake.blockId, bake.state, faces, (flags & 1) != 0, (flags & 2) != 0, layer, (flags & 16) != 0);
+            if (result != null) uploads.add(result);
+            return true;
+        } catch (RuntimeException | Error failure) {
+            ModLog.error("Models: Failed to capture model for blockId=" + bake.blockId + ", state=" + bake.state, failure);
+            throw failure;
         }
-        if (layer == null && (flags & 8) != 0) layer = ChunkSectionLayer.CUTOUT;
-        if (bake.state.is(BlockTags.LEAVES)) layer = foliageStyle == ClientOptions.FoliageStyle.DENSE
-                ? ChunkSectionLayer.SOLID : ChunkSectionLayer.CUTOUT;
-        if (layer == null) layer = ChunkSectionLayer.SOLID;
-        var result = assemble(bake.blockId, bake.state, faces, (flags & 1) != 0, (flags & 2) != 0, layer, (flags & 16) != 0);
-        if (result != null) uploads.add(result);
-        return true;
     }
     private BakedModelUpload assemble(int blockId, BlockState state, ModelFacePixels[] faces,
                                       boolean shaded, boolean darkened, ChunkSectionLayer layer, boolean crossPlant) {

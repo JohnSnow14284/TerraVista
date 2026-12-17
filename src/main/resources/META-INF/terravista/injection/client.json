@@ -32,7 +32,8 @@
     "sodium.SodiumDrawBridge",
     "sodium.VisibleRegionBridge",
     "vulkan.RecordingCommandAccess",
-    "vulkan.DeviceLifecycleBridge"
+    "vulkan.DeviceLifecycleBridge",
+    "vulkan.VulkanFeatureSetsBridge"
   ],
   "injectors": {
     "defaultRequire": 1

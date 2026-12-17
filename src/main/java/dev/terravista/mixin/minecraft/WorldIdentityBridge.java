@@ -23,9 +23,9 @@ public abstract class WorldIdentityBridge implements WorldIdentityProvider {
     @Inject(method = "<init>", at = @At("RETURN"))
     private void terravista$initializeIdentity(WritableLevelData data, ResourceKey<Level> key,
                                               RegistryAccess registries, Holder<DimensionType> dimension,
-                                              boolean client, boolean debug, long seed, int neighbors,
+                                              boolean client, int neighbors,
                                               CallbackInfo callback) {
-        terravista$identity.initialize(key, seed, dimension);
+        terravista$identity.initialize(key, 0L, dimension);
     }
 
     @Override public WorldIdentity terraVistaIdentity() { return terravista$identity.current(); }

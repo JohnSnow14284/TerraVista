@@ -2,6 +2,7 @@ package dev.terravista.render.gpu;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.terravista.bootstrap.ModLog;
+import dev.terravista.compat.IrisCompat;
 import dev.terravista.config.ClientOptions;
 import dev.terravista.mesh.MeshBuildQueue;
 import dev.terravista.model.ModelBakingService;
@@ -45,6 +46,8 @@ public final class VulkanFrames {
     private final VulkanViewTargets view;
     private final RenderRadius radius;
     private final FrameStages stages;
+    private final RenderHost defaultHost;
+    private int yieldedFrames;
     private boolean closed;
 
     public VulkanFrames(VoxelWorld world, WeightedScheduler scheduler) {
@@ -120,6 +123,7 @@ public final class VulkanFrames {
             distance(ClientOptions.CONFIG.renderDistanceChunks(Minecraft.getInstance().options.getEffectiveRenderDistance()) / 32f);
             stages = new FrameStages(composite, bounds, visible, terrain, readbacks, tree, cleaner,
                     traversal, occlusion, uploads, radius, models);
+            defaultHost = new VanillaVulkanHost(convention);
             commands.flushImmediate();
             ModLog.info("Render: TerraVista pure-Vulkan render core created with " + geometry.maxCapacity() + " geometry capacity");
         } catch (RuntimeException | Error failure) {
@@ -149,6 +153,19 @@ public final class VulkanFrames {
     /** 更新相机与附件，并在宿主命令缓冲内执行本帧。 */
     public void record(RenderTarget target, MinecraftDeviceAdapter adapter, ChunkRenderMatrices matrices,
                        double x, double y, double z) {
+        record(defaultHost, target, adapter, matrices, x, y, z);
+    }
+
+    /** 通过指定宿主获取附件布局并在宿主命令缓冲内执行本帧。 */
+    public void record(RenderHost host, RenderTarget target, MinecraftDeviceAdapter adapter,
+                       ChunkRenderMatrices matrices, double x, double y, double z) {
+        var activeConvention = host.depthConvention();
+        if (!activeConvention.equals(convention)) {
+            ModLog.warn("Render: Host depth convention mismatch (" + activeConvention
+                    + " != " + convention + "), skipping frame");
+            return;
+        }
+        yieldedFrames = 0;
         var frameCommand = adapter.frameCommandBuffer();
         if (frameCommand == null) {
             ModLog.warn("Render: TerraVista VK: no frame command buffer at hook point, skipping frame");
@@ -156,33 +173,49 @@ public final class VulkanFrames {
         }
         var camera = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
         if (camera == null || !camera.initialized) return;
+        var frame = host.attachments(view, target);
+        if (frame.width() <= 0 || frame.height() <= 0) return;
         distance(ClientOptions.CONFIG.renderDistanceChunks(Minecraft.getInstance().options.getEffectiveRenderDistance()) / 32f);
         commands.flushImmediate();
         commands.beginFrame(frameCommand);
         try {
-            var projection = CameraProjection.extend(convention, matrices.projection());
+            var projection = CameraProjection.extend(activeConvention, matrices.projection());
             var fog = camera.fogData == null ? null : new FogParameters(
                     camera.fogData.color.x, camera.fogData.color.y, camera.fogData.color.z, camera.fogData.color.w,
                     camera.fogData.environmentalStart, camera.fogData.environmentalEnd,
                     camera.fogData.renderDistanceStart, camera.fogData.renderDistanceEnd);
             view.state.sourceProjection(matrices.projection()).projection(projection)
-                    .modelView(matrices.modelView()).camera(x, y, z).size(target.width, target.height)
+                    .modelView(matrices.modelView()).camera(x, y, z).size(frame.width(), frame.height())
                     .fog(fog).refresh();
             view.state.frame++;
-            if (view.state.width <= 0 || view.state.height <= 0) return;
             view.ensureTargets();
-            stages.record(new FrameAttachments(view, target.getColorTextureView(), target.getDepthTextureView(),
-                    target.width, target.height));
+            view.attachments.markUsed(commands.retirement().currentFrame());
+            stages.record(frame);
+            readbacks.tick();
         } finally {
             commands.endFrame();
             commands.retirement().poll();
         }
     }
 
+    /** 停绘期间排空在途回读与延迟释放任务，并在持续停绘后回收瞬态屏幕附件。 */
+    public void tickYielded() {
+        if (closed) return;
+        if (yieldedFrames < 120) {
+            yieldedFrames++;
+            if (yieldedFrames == 120) {
+                view.releaseTransientAttachments();
+            }
+        }
+        commands.retirement().poll();
+        readbacks.tick();
+    }
+
     public void distance(float sections) { radius.radius((int) Math.ceil(sections + 1)); }
 
     public void debug(List<String> lines) {
         lines.add("TerraVista Vulkan host: " + NativeRendererBackend.status());
+        lines.add("TerraVista Iris: " + IrisCompat.debugStatus());
         lines.add("TerraVista GPU buffers [count/MB]: [" + GpuBuffer.count() + "/" + (GpuBuffer.totalBytes() / 1_000_000) + "]");
         models.addDebugData(lines);
         meshes.addDebugData(lines);

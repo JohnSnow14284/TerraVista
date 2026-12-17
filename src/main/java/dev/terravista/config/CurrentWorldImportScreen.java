@@ -76,8 +76,8 @@ public final class CurrentWorldImportScreen extends Screen {
     @Override public boolean shouldCloseOnEsc() { return state != State.RUNNING; }
     @Override public void onClose() { if (state != State.RUNNING) minecraft.gui.setScreen(parent); }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         int left = width / 2 - 100;
         int top = height / 2 - 10;
         graphics.centeredText(font, title, width / 2, top - 40, 0xffffffff);

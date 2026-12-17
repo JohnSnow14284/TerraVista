@@ -25,7 +25,7 @@ public abstract class ClientBlockCaptureBridge {
     @Inject(method = "<init>", at = @At("TAIL"))
     private void terravista$initializeCapture(ClientPacketListener connection, ClientLevel.ClientLevelData data,
             ResourceKey<Level> dimension, Holder<DimensionType> type, int chunkRadius, int simulationDistance,
-            LevelExtractor extractor, boolean debug, long seed, int seaLevel, CallbackInfo callback) {
+            LevelExtractor extractor, int seaLevel, CallbackInfo callback) {
         terravista$blockCapture.initialize((Level)(Object)this);
     }
 

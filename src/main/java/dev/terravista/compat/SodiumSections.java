@@ -22,8 +22,17 @@ public final class SodiumSections {
     }
 
     public static void beginVisibility() {
+        if (IrisCompat.isRenderingShadowPass() || IrisCompat.shouldYieldLod()) {
+            SodiumVisibility.setCollecting(false);
+            return;
+        }
         var session = RenderSessionAccess.current();
-        if (session != null && session.visibleBounds() != null) session.visibleBounds().beginCollection();
+        if (session == null || session.visibleBounds() == null) {
+            SodiumVisibility.setCollecting(false);
+            return;
+        }
+        SodiumVisibility.setCollecting(true);
+        session.visibleBounds().beginCollection();
     }
 
     public static void removed(ClientLevel level, int x, int z, boolean bobby) {

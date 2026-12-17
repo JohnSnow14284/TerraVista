@@ -22,7 +22,7 @@ public final class ModelCapture {
     public ModelCapture() { fluids = new FluidGeometryCapture(opaqueCapture, translucentCapture); }
     public void setupTexture() {
         var texture = Minecraft.getInstance().getTextureManager()
-                .getTexture(Identifier.fromNamespaceAndPath("minecraft", "textures/atlas/blocks.png")).getTexture();
+                .getTexture(Identifier.fromNamespaceAndPath("minecraft", "textures/atlas/blocks.png")).textureView().texture();
         if (texture.getFormat() != GpuFormat.RGBA8_UNORM)
             throw new IllegalStateException("TerraVista Models: Block atlas not rgba8: " + texture.getFormat());
         int mip = 0;
@@ -44,16 +44,30 @@ public final class ModelCapture {
             if (BlockGeometryCapture.collect(state, opaqueCapture, translucentCapture)) flags |= 16;
             flags |= flags();
             if (!(opaque.empty() && translucent.empty())) {
-                for (int face = 0; face < ModelViews.COUNT; face++) renderFace(face, output, uv);
+                for (int face = 0; face < ModelViews.COUNT; face++) {
+                    try {
+                        renderFace(face, output, uv);
+                    } catch (RuntimeException failure) {
+                        throw new RuntimeException(
+                                "TerraVista Models: Failed to render block face=" + face + " for state=" + state,
+                                failure);
+                    }
+                }
             }
         } else {
             if (!(state.getBlock() instanceof LiquidBlock)) throw new IllegalStateException();
             for (int face = 0; face < ModelViews.COUNT; face++) {
-                opaque.reset(); translucent.reset();
-                fluids.collect(state, face);
-                if (opaque.empty() && translucent.empty()) continue;
-                flags |= flags();
-                renderFace(face, output, uv);
+                try {
+                    opaque.reset(); translucent.reset();
+                    fluids.collect(state, face);
+                    if (opaque.empty() && translucent.empty()) continue;
+                    flags |= flags();
+                    renderFace(face, output, uv);
+                } catch (RuntimeException failure) {
+                    throw new RuntimeException(
+                            "TerraVista Models: Failed to capture fluid face=" + face + " for state=" + state,
+                            failure);
+                }
             }
         }
         return flags;

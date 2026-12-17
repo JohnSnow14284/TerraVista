@@ -53,8 +53,12 @@ public final class CompositePass {
     }
 
     public void record(FrameAttachments frame) {
+        if (hiddenByFog(frame.view())) return;
+        recordVisible(frame);
+    }
+
+    void recordVisible(FrameAttachments frame) {
         var view = frame.view();
-        if (hiddenByFog(view)) return;
         int colourFormat = MinecraftFrameAccess.format(frame.colour());
         int depthFormat = MinecraftFrameAccess.format(frame.depth());
         pipelines.composite(colourFormat, depthFormat);
@@ -65,10 +69,10 @@ public final class CompositePass {
                 VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
         try (var stack = stackPush()) {
             var colour = VkRenderingAttachmentInfoKHR.calloc(1, stack).sType$Default()
-                    .imageView(MinecraftFrameAccess.view(frame.colour())).imageLayout(VK_IMAGE_LAYOUT_GENERAL)
+                    .imageView(MinecraftFrameAccess.view(frame.colour())).imageLayout(frame.colourLayout())
                     .loadOp(VK_ATTACHMENT_LOAD_OP_LOAD).storeOp(VK_ATTACHMENT_STORE_OP_STORE);
             var depth = VkRenderingAttachmentInfoKHR.calloc(stack).sType$Default()
-                    .imageView(MinecraftFrameAccess.view(frame.depth())).imageLayout(VK_IMAGE_LAYOUT_GENERAL)
+                    .imageView(MinecraftFrameAccess.view(frame.depth())).imageLayout(frame.depthLayout())
                     .loadOp(VK_ATTACHMENT_LOAD_OP_LOAD).storeOp(VK_ATTACHMENT_STORE_OP_STORE);
             var info = VkRenderingInfoKHR.calloc(stack).sType$Default()
                     .renderArea(VkRect2D.calloc(stack).extent(e -> e.width(frame.width()).height(frame.height())))

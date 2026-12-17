@@ -62,9 +62,10 @@ dependencies {
     compileOnly "maven.modrinth:chunky:${chunky_version}"
 
     // 使用游戏提供的 Vulkan 绑定，内嵌额外存储绑定。
-    implementation platform('org.lwjgl:lwjgl-bom:3.4.3')
     for (module in ['lwjgl-lmdb', 'lwjgl-zstd']) {
-        jarJar(implementation("org.lwjgl:${module}:3.4.3"))
+        jarJar(implementation("org.lwjgl:${module}:3.4.3") {
+            exclude group: 'org.lwjgl', module: 'lwjgl'
+        })
     }
     for (nativePlatform in ['natives-windows', 'natives-windows-arm64', 'natives-linux', 'natives-linux-arm64', 'natives-macos', 'natives-macos-arm64']) {
         for (module in ['lwjgl-lmdb', 'lwjgl-zstd']) {

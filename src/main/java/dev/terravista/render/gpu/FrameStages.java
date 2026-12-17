@@ -40,6 +40,21 @@ final class FrameStages {
 
     void record(FrameAttachments frame) {
         var view = frame.view();
+        boolean hidden = CompositePass.hiddenByFog(view);
+        recordOpaque(frame, hidden);
+        if (!hidden) {
+            recordTranslucent(frame);
+            recordVanillaComposite(frame);
+        }
+        finishCpuFrame(view);
+    }
+
+    void recordOpaque(FrameAttachments frame) {
+        recordOpaque(frame, CompositePass.hiddenByFog(frame.view()));
+    }
+
+    private void recordOpaque(FrameAttachments frame, boolean hidden) {
+        var view = frame.view();
         composite.initialize(frame);
         bounds.record(view, visible);
         terrain.publish(view);
@@ -52,13 +67,23 @@ final class FrameStages {
         cleaner.processFrame(traversal.nodes());
         traversal.record(view);
         terrain.build(view);
-        if (!CompositePass.hiddenByFog(view)) {
+        if (!hidden) {
             terrain.temporal(view);
-            occlusion.record(view, frame.depth());
-            terrain.translucent(view);
-            DepthSetupPass.sampled(view);
-            composite.record(frame);
         }
+    }
+
+    void recordTranslucent(FrameAttachments frame) {
+        var view = frame.view();
+        occlusion.record(view, frame.depth(), frame.depthLayout());
+        terrain.translucent(view);
+    }
+
+    void recordVanillaComposite(FrameAttachments frame) {
+        DepthSetupPass.sampled(frame.view());
+        composite.recordVisible(frame);
+    }
+
+    void finishCpuFrame(VulkanViewTargets view) {
         uploads.tick();
         var pressure = ClientOptions.CONFIG.pressure();
         radius.process(view.state.cameraX, view.state.cameraZ, pressure.rootColumns);

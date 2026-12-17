@@ -8,6 +8,7 @@ public final class ViewportAttachments {
     private final FrameCommands commands;
     public DeviceImage colour, shadedColour, depthStencil, depthBound;
     public long depthSampleView, depthBoundSampleView;
+    private long lastUsedFrame = -1;
 
     ViewportAttachments(FrameCommands commands) { this.commands = commands; }
 
@@ -46,12 +47,23 @@ public final class ViewportAttachments {
         return true;
     }
 
+    public void markUsed(long frame) { lastUsedFrame = frame; }
+    public boolean hasAttachments() { return colour != null; }
+
     public void close() {
         if (colour != null) {
-            colour.free();
-            shadedColour.free();
-            depthStencil.free();
-            depthBound.free();
+            long retireFrame = lastUsedFrame;
+            colour.freeAt(retireFrame);
+            shadedColour.freeAt(retireFrame);
+            depthStencil.freeAt(retireFrame);
+            depthBound.freeAt(retireFrame);
+            colour = null;
+            shadedColour = null;
+            depthStencil = null;
+            depthBound = null;
+            depthSampleView = 0L;
+            depthBoundSampleView = 0L;
+            lastUsedFrame = -1;
         }
     }
 }

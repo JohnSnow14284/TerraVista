@@ -93,8 +93,13 @@ public final class DeviceImage {
         }
     }
     public void free() {
-        if (mipViews != null) for (long mip : mipViews) commands.retirement().deferImage(0, mip, 0);
-        for (long extra : extraViews) commands.retirement().deferImage(0, extra, 0);
-        commands.retirement().deferImage(image, view, memory);
+        freeAt(commands.retirement().currentFrame());
+    }
+
+    public void freeAt(long lastUsedFrame) {
+        long retireFrame = lastUsedFrame >= 0 ? lastUsedFrame : commands.retirement().currentFrame();
+        if (mipViews != null) for (long mip : mipViews) commands.retirement().deferImage(retireFrame, 0, mip, 0);
+        for (long extra : extraViews) commands.retirement().deferImage(retireFrame, 0, extra, 0);
+        commands.retirement().deferImage(retireFrame, image, view, memory);
     }
 }

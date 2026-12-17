@@ -3,13 +3,8 @@ package dev.terravista.task;
 import com.sun.jna.platform.win32.Kernel32Util;
 import com.sun.jna.platform.win32.WinNT;
 import dev.terravista.bootstrap.ModLog;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.Arrays;
-import java.util.List;
 import org.lwjgl.system.Platform;
-import oshi.SystemInfo;
-import oshi.hardware.CentralProcessor.LogicalProcessor;
-import oshi.hardware.CentralProcessor.PhysicalProcessor;
 
 /** 在类初始化时采集物理核心与原生处理器组掩码。 */
 public final class ProcessorTopology {
@@ -22,9 +17,6 @@ public final class ProcessorTopology {
             if (Platform.get() == Platform.WINDOWS) {
                 detected = windowsLayout(Kernel32Util.getLogicalProcessorInformationEx(
                         WinNT.LOGICAL_PROCESSOR_RELATIONSHIP.RelationProcessorCore));
-            } else if (Platform.get() == Platform.LINUX) {
-                var processor = new SystemInfo().getHardware().getProcessor();
-                detected = linuxLayout(processor.getLogicalProcessors(), processor.getPhysicalProcessors());
             }
         } catch (Exception exception) {
             ModLog.error("Tasks: Failed to generate cpu core layout, falling back to null: ", exception);
@@ -85,26 +77,6 @@ public final class ProcessorTopology {
             long mask = core.groupMask[0].mask.longValue();
             if ((Long.bitCount(mask) > 1) != smt) throw new IllegalStateException("TerraVista Tasks: Logic issue");
             result[index++] = new Core(!allZero && core.efficiencyClass == 0, new Affinity(mask, core.groupMask[0].group));
-        }
-        sort(result);
-        return result;
-    }
-
-    static Core[] linuxLayout(List<LogicalProcessor> logical, List<PhysicalProcessor> physical) {
-        var masks = new Int2ObjectOpenHashMap<Affinity>();
-        for (var thread : logical) {
-            var prior = masks.getOrDefault(thread.getPhysicalProcessorNumber(), new Affinity(0, (short) thread.getProcessorGroup()));
-            if (thread.getProcessorGroup() != prior.group) throw new IllegalStateException();
-            masks.put(thread.getPhysicalProcessorNumber(), new Affinity(prior.mask | (1L << thread.getProcessorNumber()), (short) thread.getProcessorGroup()));
-        }
-        boolean allZero = true;
-        for (var core : physical) if (core.getEfficiency() != 0) { allZero = false; break; }
-        var result = new Core[physical.size()];
-        int index = 0;
-        for (var core : physical) {
-            var affinity = masks.remove(core.getPhysicalProcessorNumber());
-            if (affinity == null) throw new IllegalStateException();
-            result[index++] = new Core(core.getEfficiency() == 0 && !allZero, affinity);
         }
         sort(result);
         return result;

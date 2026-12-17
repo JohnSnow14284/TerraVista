@@ -1,9 +1,11 @@
 package dev.terravista.model;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.FluidRenderer;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.CardinalLighting;
@@ -27,15 +29,32 @@ final class FluidGeometryCapture {
         renderer = new FluidRenderer(Minecraft.getInstance().getModelManager().getFluidStateModelSet());
     }
     void collect(BlockState state, int face) {
-        renderer.tesselate(new SampleWorld(state, face), BlockPos.ZERO, layer -> {
-            if (layer == ChunkSectionLayer.TRANSLUCENT) return translucent;
-            var stream = opaque.vertices();
-            if (layer == ChunkSectionLayer.CUTOUT) stream.defaultMetadata(stream.defaultMetadata() | 1);
-            else stream.defaultMetadata(stream.defaultMetadata() & ~1);
-            return opaque;
-        }, state, state.getFluidState());
-        translucent.vertices().defaultMetadata(0);
-        opaque.vertices().defaultMetadata(0);
+        try {
+            renderer.tesselate(new SampleWorld(state, face), BlockPos.ZERO,
+                    (layer, x, y, z, quad, tintColor, brightness, lightCoords) -> {
+                        QuadVertexCapture target;
+                        if (layer == ChunkSectionLayer.TRANSLUCENT) {
+                            target = translucent;
+                        } else {
+                            var stream = opaque.vertices();
+                            if (layer == ChunkSectionLayer.CUTOUT) stream.defaultMetadata(stream.defaultMetadata() | 1);
+                            else stream.defaultMetadata(stream.defaultMetadata() & ~1);
+                            target = opaque;
+                        }
+                        emitFluidQuad(target, quad);
+                    }, state, state.getFluidState());
+        } finally {
+            translucent.vertices().defaultMetadata(0);
+            opaque.vertices().defaultMetadata(0);
+        }
+    }
+    static void emitFluidQuad(QuadVertexCapture target, BakedQuad quad) {
+        for (int i = 0; i < 4; i++) {
+            var p = quad.position(i);
+            long uv = quad.packedUV(i);
+            target.addVertex(p.x(), p.y(), p.z())
+                    .setUv(UVPair.unpackU(uv), UVPair.unpackV(uv));
+        }
     }
     private static boolean air(BlockPos position, int face) {
         var normal = Direction.from3DDataValue(face).getUnitVec3i();

@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 public final class SodiumFrameEvents {
     public static void capture(ChunkSectionLayerGroup group, ChunkRenderMatrices matrices,
                                double x, double y, double z) {
+        if (IrisCompat.shouldYieldLod() || IrisCompat.isRenderingShadowPass()) return;
         if (group == ChunkSectionLayerGroup.OPAQUE) {
             TerrainPassBridge.capture(matrices, x, y, z);
         }

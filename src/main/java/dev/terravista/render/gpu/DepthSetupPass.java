@@ -41,7 +41,7 @@ final class DepthSetupPass {
                 VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT
                         | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT);
         MinecraftFrameAccess.transition(command, frame.depth(), true,
-                VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+                frame.depthLayout(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         begin(command, view);
         pipelines.setup.bind(command);
         RenderCommands.viewport(command, view.state.width, view.state.height);
@@ -58,7 +58,7 @@ final class DepthSetupPass {
         vkCmdDraw(command, 4, 1, 0, 0);
         vkCmdEndRenderingKHR(command);
         MinecraftFrameAccess.transition(command, frame.depth(), true,
-                VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL);
+                VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, frame.depthLayout());
     }
 
     private void begin(org.lwjgl.vulkan.VkCommandBuffer command, VulkanViewTargets view) {

@@ -1,7 +1,6 @@
 package dev.terravista.mixin.sodium;
 
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.textures.GpuSampler;
 import dev.terravista.compat.SodiumFrameEvents;
 import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
 import net.caffeinemc.mods.sodium.client.render.chunk.ChunkRenderMatrices;
@@ -18,7 +17,7 @@ public class SodiumDrawBridge {
     @Inject(method = "drawChunkLayer", at = @At("HEAD"))
     private void terravista$terrainFrame(RenderPass pass, ChunkSectionLayerGroup group,
             ChunkRenderMatrices matrices, double x, double y, double z,
-            GpuSampler sampler, OitStage stage, CallbackInfo ci) {
+            OitStage stage, boolean flag, CallbackInfo ci) {
         SodiumFrameEvents.capture(group, matrices, x, y, z);
     }
 }

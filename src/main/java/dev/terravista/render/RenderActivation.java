@@ -2,6 +2,7 @@ package dev.terravista.render;
 
 import dev.terravista.bootstrap.ModLog;
 import dev.terravista.bootstrap.SessionLifecycle;
+import dev.terravista.compat.IrisCompat;
 import dev.terravista.compat.SodiumWorkers;
 import dev.terravista.config.ClientOptions;
 import dev.terravista.world.WorldAccess;
@@ -28,10 +29,12 @@ public final class RenderActivation {
         if (Objects.equals(identity, next)) return;
         close();
         identity = next;
+        IrisCompat.refresh();
     }
 
     public void create() {
         if (renderer != null) throw new IllegalStateException("TerraVista Render: Cannot have multiple renderers");
+        IrisCompat.refresh();
         if (!ClientOptions.CONFIG.renderingEnabled(SessionLifecycle::available, GraphicsMode::nativeVulkan)) {
             ModLog.info("Render: Renderer creation skipped: native Vulkan rendering is unavailable");
             return;

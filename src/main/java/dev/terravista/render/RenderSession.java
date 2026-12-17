@@ -28,6 +28,10 @@ public final class RenderSession {
         frames.record(target, adapter, matrices, x, y, z);
     }
 
+    public void tickYielded() {
+        frames.tickYielded();
+    }
+
     public boolean hasFrameResources() { return frames != null; }
 
     public void distance(float sections) { frames.distance(sections); }

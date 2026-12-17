@@ -2,6 +2,7 @@ package dev.terravista.render;
 
 import dev.terravista.bootstrap.ModLog;
 import dev.terravista.bootstrap.SessionLifecycle;
+import dev.terravista.compat.IrisCompat;
 import dev.terravista.compat.RenderSessionAccess;
 import dev.terravista.config.ClientOptions;
 import net.minecraft.client.renderer.fog.FogData;
@@ -12,7 +13,8 @@ public final class FogReplacement {
 
     public static boolean active() {
         return ClientOptions.CONFIG.renderingEnabled(SessionLifecycle::available, GraphicsMode::nativeVulkan)
-                && RenderSessionAccess.current() != null;
+                && RenderSessionAccess.current() != null
+                && !IrisCompat.shouldYieldLod();
     }
 
     public static void replace(FogData data) {

@@ -1,6 +1,7 @@
 package dev.terravista.render;
 
 import dev.terravista.bootstrap.SessionLifecycle;
+import dev.terravista.compat.IrisCompat;
 import dev.terravista.config.ClientOptions;
 import java.util.HashSet;
 import net.minecraft.client.Minecraft;
@@ -17,7 +18,9 @@ import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 /** 将远处玩家与已知信标接入游戏场景提取。 */
 public final class DistantScene {
     private DistantScene() {}
-    public static boolean enabled() { return GraphicsMode.nativeVulkan() && SessionLifecycle.current() != null; }
+    public static boolean enabled() {
+        return GraphicsMode.nativeVulkan() && SessionLifecycle.current() != null && !IrisCompat.shouldYieldLod();
+    }
     public static float farPlane(float original) {
         if (!enabled()) return original;
         return Math.max(original, ClientOptions.CONFIG.renderDistanceChunks(Minecraft.getInstance().options.getEffectiveRenderDistance()) * 16f + 2048f);

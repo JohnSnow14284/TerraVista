@@ -42,6 +42,10 @@ public final class AmbientOcclusionPass {
     }
 
     public void record(VulkanViewTargets view, GpuTextureView hostDepth) {
+        record(view, hostDepth, VK_IMAGE_LAYOUT_GENERAL);
+    }
+
+    public void record(VulkanViewTargets view, GpuTextureView hostDepth, int hostDepthLayout) {
         var command = commands.command();
         long pointer = uploads.upload(parameters, 0, parameters.size());
         var state = view.state;
@@ -69,7 +73,7 @@ public final class AmbientOcclusionPass {
                 VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
         if (settings.advanced) {
             MinecraftFrameAccess.transition(command, hostDepth, true,
-                    VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+                    hostDepthLayout, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         }
         pipeline.bind(command);
         try (var bindings = pipeline.descriptors()) {
@@ -84,7 +88,7 @@ public final class AmbientOcclusionPass {
         vkCmdDispatch(command, (state.width + 7) / 8, (state.height + 7) / 8, 1);
         if (settings.advanced) {
             MinecraftFrameAccess.transition(command, hostDepth, true,
-                    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL);
+                    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, hostDepthLayout);
         }
         ImageTransitions.batch(List.of(
                 new ImageTransitions.Change(targets.shadedColour, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,

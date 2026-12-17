@@ -2,12 +2,11 @@ package dev.terravista.importer;
 
 import dev.terravista.bootstrap.ModLog;
 import dev.terravista.bootstrap.SessionLifecycle;
-import dev.terravista.world.WorldIdentity;
+import dev.terravista.world.WorldAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.biome.BiomeManager;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -46,8 +45,11 @@ public final class SavedWorldImport {
                                 failure.accept(Component.translatable("terravista.message.import_dimension_missing", entry.getKey().toString()));
                                 continue;
                             }
-                            var identity = new WorldIdentity(target.dimension(), BiomeManager.obfuscateSeed(target.getSeed()),
-                                    target.dimensionTypeRegistration().unwrapKey().orElse(null));
+                            var identity = WorldAccess.identity(target);
+                            if (identity == null) {
+                                failure.accept(Component.translatable("terravista.message.import_dimension_missing", entry.getKey().toString()));
+                                continue;
+                            }
                             if (!CurrentWorldImport.start(entry.getValue().toFile(), session, target, identity))
                                 failure.accept(Component.translatable("terravista.message.import_busy", entry.getKey().toString()));
                         } catch (Exception exception) {

@@ -21,17 +21,20 @@ public class CurvedTerrainFrustumBridge {
     }
     @Inject(method = "testSectionExpanded", at = @At("HEAD"), cancellable = true)
     private void terravista$expanded(float x, float y, float z, float radius, CallbackInfoReturnable<Boolean> result) {
-        if (WorldCurvature.coefficient() != 0) result.setReturnValue(WorldCurvature.intersect(frustum,
+        float curve = WorldCurvature.coefficient();
+        if (curve != 0f) result.setReturnValue(WorldCurvature.intersect(frustum, curve,
                 x - radius, y - radius, z - radius, x + radius, y + radius, z + radius) != FrustumIntersection.OUTSIDE);
     }
     @Inject(method = "testAab", at = @At("HEAD"), cancellable = true)
     private void terravista$box(float x, float y, float z, float a, float b, float c, CallbackInfoReturnable<Boolean> result) {
-        if (WorldCurvature.coefficient() != 0)
-            result.setReturnValue(WorldCurvature.intersect(frustum, x, y, z, a, b, c) != FrustumIntersection.OUTSIDE);
+        float curve = WorldCurvature.coefficient();
+        if (curve != 0f)
+            result.setReturnValue(WorldCurvature.intersect(frustum, curve, x, y, z, a, b, c) != FrustumIntersection.OUTSIDE);
     }
     @Inject(method = "intersectAab", at = @At("HEAD"), cancellable = true)
     private void terravista$intersection(float x, float y, float z, float a, float b, float c, CallbackInfoReturnable<Integer> result) {
-        if (WorldCurvature.coefficient() != 0)
-            result.setReturnValue(WorldCurvature.intersect(frustum, x, y, z, a, b, c));
+        float curve = WorldCurvature.coefficient();
+        if (curve != 0f)
+            result.setReturnValue(WorldCurvature.intersect(frustum, curve, x, y, z, a, b, c));
     }
 }

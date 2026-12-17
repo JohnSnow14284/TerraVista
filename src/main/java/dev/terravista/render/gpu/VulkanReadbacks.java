@@ -78,7 +78,11 @@ public class VulkanReadbacks extends ReadbackStream {
         current = -1;
         offset = 0;
     }
-    @Override public void tick() { commit(); results.publish(); }
+    @Override public void tick() {
+        commit();
+        results.publish();
+        results.retire(commands.retirement().retiredFrame(), pointer);
+    }
     private void retired(long inclusiveFrame) { results.retire(inclusiveFrame, pointer); }
     @Override public void waitDiscard() {
         boolean wasDiscarding = results.discarding;

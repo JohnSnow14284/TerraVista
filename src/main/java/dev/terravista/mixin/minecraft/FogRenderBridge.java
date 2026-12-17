@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class FogRenderBridge {
     @Inject(method = "setupFog", at = @At("RETURN"))
     private void terravista$fog(Camera camera, int distance, DeltaTracker delta, float darkening,
-                                ClientLevel level, CallbackInfoReturnable<FogData> callback) {
+                                ClientLevel level, boolean improvedFog, CallbackInfoReturnable<FogData> callback) {
         if (FogReplacement.active()) FogReplacement.replace(callback.getReturnValue());
     }
 }

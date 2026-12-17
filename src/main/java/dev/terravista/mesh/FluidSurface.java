@@ -47,7 +47,7 @@ final class FluidSurface {
         }
         if (source.contents().level > 0) {
             int height = VoxelBits.surfaceHeight(source.contents().blocks()[index]);
-            boolean covered = fluid.getType().isSame(block(x, y + 1, z).getFluidState().getType());
+            boolean covered = fluid.getType() == block(x, y + 1, z).getFluidState().getType();
             if (covered) height = 256;
             int cap = covered ? 7 : Math.max(0, Math.min(7, Math.round(fluid.getOwnHeight() * 8.0f) - 1));
             return corners[index] = height | (cap << 9);
@@ -115,9 +115,9 @@ final class FluidSurface {
         if (!VoxelBits.sampled(raw)) return fluid.getOwnHeight();
         BlockState state = world.palette().blockState(VoxelBits.block(raw));
         FluidState sample = state.getFluidState();
-        if (fluid.getType().isSame(sample.getType())) {
+        if (fluid.getType() == sample.getType()) {
             FluidState above = block(x, y + 1, z).getFluidState();
-            return fluid.getType().isSame(above.getType()) ? 1.0f : sample.getOwnHeight();
+            return fluid.getType() == above.getType() ? 1.0f : sample.getOwnHeight();
         }
         return state.isSolid() ? -1.0f : 0.0f;
     }
@@ -126,7 +126,7 @@ final class FluidSurface {
         FluidState a = palette.blockState(VoxelBits.block(first)).getFluidState();
         if (a.isEmpty()) return false;
         FluidState b = palette.blockState(VoxelBits.block(second)).getFluidState();
-        return !b.isEmpty() && a.getType().isSame(b.getType());
+        return !b.isEmpty() && a.getType() == b.getType();
     }
     private BlockState block(int x, int y, int z) {
         return world.palette().blockState(VoxelBits.block(voxel(x, y, z)));

@@ -10,7 +10,7 @@ import static dev.terravista.render.gpu.VulkanCalls.check;
 import static org.lwjgl.system.MemoryStack.stackPush;
 import static org.lwjgl.vulkan.VK10.*;
 
-/** 通过事件确认帧完成并回收资源，兼容尚未提交的借用帧。 */
+/** 通过事件确认帧完成并回收资源，兼容尚未提交的借用帧与空闲停绘排空。 */
 public final class FrameRetirement {
     public interface Listener { void retired(long inclusiveFrame); }
     private record Flight(long frame, long event) {}
@@ -20,6 +20,9 @@ public final class FrameRetirement {
     private final VulkanDevice device;
     private long current;
     private long retired = -1;
+    private boolean recording;
+    private long minPendingFrame = Long.MAX_VALUE;
+    private long maxPendingFrame = Long.MIN_VALUE;
     private final Deque<Flight> flights = new ArrayDeque<>();
     private final ArrayList<Long> events = new ArrayList<>();
     private final ArrayList<Resource> resources = new ArrayList<>();
@@ -28,7 +31,13 @@ public final class FrameRetirement {
 
     FrameRetirement(VulkanDevice device) { this.device = device; }
     public long currentFrame() { return current; }
+    public long retiredFrame() { return retired; }
+    public int pendingCount() { return resources.size() + pipelines.size(); }
     public void addListener(Listener listener) { listeners.add(listener); }
+
+    void setRecording(boolean active) {
+        recording = active;
+    }
 
     void stamp(VkCommandBuffer command) {
         long event = obtainEvent();
@@ -38,7 +47,7 @@ public final class FrameRetirement {
     }
 
     public void poll() {
-        boolean any = false;
+        boolean advanced = false;
         while (!flights.isEmpty()) {
             var frame = flights.peek();
             int status = vkGetEventStatus(device.device, frame.event);
@@ -47,20 +56,44 @@ public final class FrameRetirement {
             flights.pop();
             check(vkResetEvent(device.device, frame.event), "vkResetEvent");
             events.add(frame.event);
-            retired = frame.frame;
-            any = true;
+            if (frame.frame > retired) {
+                retired = frame.frame;
+                advanced = true;
+            }
         }
-        if (any) runRetirement();
+        if (flights.isEmpty() && !recording && maxPendingFrame > retired) {
+            if (retired < current) {
+                retired = current;
+                current++;
+                advanced = true;
+            }
+        }
+        if (advanced) {
+            notifyListeners();
+        }
+        if (minPendingFrame <= retired) {
+            destroyEligible();
+        }
     }
 
     boolean hasFlights() { return !flights.isEmpty(); }
     void retireIdle() {
-        retired = current;
-        runRetirement();
+        if (recording || !flights.isEmpty()) return;
+        if (retired < current) {
+            retired = current;
+            current++;
+            notifyListeners();
+        }
+        if (minPendingFrame <= retired) {
+            destroyEligible();
+        }
     }
 
-    private void runRetirement() {
+    private void notifyListeners() {
         for (var listener : listeners) listener.retired(retired);
+    }
+
+    private void destroyEligible() {
         resources.removeIf(resource -> {
             if (resource.frame <= retired) {
                 if (resource.buffer != VK_NULL_HANDLE) vkDestroyBuffer(device.device, resource.buffer, null);
@@ -80,6 +113,27 @@ public final class FrameRetirement {
                 iterator.remove();
             }
         }
+        recomputePendingBounds();
+    }
+
+    private void recomputePendingBounds() {
+        long min = Long.MAX_VALUE;
+        long max = Long.MIN_VALUE;
+        for (var resource : resources) {
+            if (resource.frame < min) min = resource.frame;
+            if (resource.frame > max) max = resource.frame;
+        }
+        for (var pipeline : pipelines) {
+            if (pipeline.frame < min) min = pipeline.frame;
+            if (pipeline.frame > max) max = pipeline.frame;
+        }
+        minPendingFrame = min;
+        maxPendingFrame = max;
+    }
+
+    private void trackPending(long frame) {
+        if (frame < minPendingFrame) minPendingFrame = frame;
+        if (frame > maxPendingFrame) maxPendingFrame = frame;
     }
 
     private long obtainEvent() {
@@ -93,19 +147,25 @@ public final class FrameRetirement {
     }
 
     public void deferBuffer(long buffer, long memory) {
+        trackPending(current);
         resources.add(new Resource(current, buffer, VK_NULL_HANDLE, VK_NULL_HANDLE, memory));
     }
     public void deferImage(long image, long view, long memory) {
-        resources.add(new Resource(current, VK_NULL_HANDLE, image, view, memory));
+        deferImage(current, image, view, memory);
+    }
+    public void deferImage(long frame, long image, long view, long memory) {
+        trackPending(frame);
+        resources.add(new Resource(frame, VK_NULL_HANDLE, image, view, memory));
     }
     public void deferPipeline(long pipeline, long layout) {
+        trackPending(current);
         pipelines.add(new Pipeline(current, pipeline, layout));
     }
 
     void closePool() {
         for (long event : events) vkDestroyEvent(device.device, event, null);
         events.clear();
-        int pending = resources.size() + pipelines.size();
+        int pending = pendingCount();
         if (pending != 0) ModLog.warn("Render: FrameCommands freed with " + pending + " pending destroys remaining");
     }
 }

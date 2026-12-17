@@ -62,8 +62,8 @@ public final class DistanceInputScreen extends Screen {
 
     @Override public void onClose() { minecraft.gui.setScreen(parent); }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(font, title, width / 2, height / 2 - 54, 0xffffffff);
         var hint = Component.translatable("terravista.config.distanceRange",
                 Math.max(ClientOptions.MIN_DISTANCE, OptionsPages.vanillaDistance()), ClientOptions.MAX_DISTANCE);

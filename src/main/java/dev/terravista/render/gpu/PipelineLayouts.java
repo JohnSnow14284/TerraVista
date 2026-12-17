@@ -11,7 +11,13 @@ import static org.lwjgl.vulkan.VK10.*;
 
 /** 缓存设备持有的描述符表并创建调用方持有的推送常量布局。 */
 final class PipelineLayouts {
+    static final int REQUIRED_PUSH_DESCRIPTORS = 9;
+
     static long descriptors(VulkanDevice device, MemoryStack stack, List<PipelineBindings.Entry> entries, int stages) {
+        if (entries.size() > REQUIRED_PUSH_DESCRIPTORS) {
+            throw new IllegalStateException("Push descriptor count " + entries.size()
+                    + " exceeds required budget " + REQUIRED_PUSH_DESCRIPTORS);
+        }
         var key = PipelineBindings.key(entries, stages);
         Long cached = device.descriptorLayouts.get(key);
         if (cached != null) return cached;
