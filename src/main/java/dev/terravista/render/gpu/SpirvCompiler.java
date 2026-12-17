@@ -1,6 +1,7 @@
 package dev.terravista.render.gpu;
 
 import java.nio.ByteBuffer;
+import org.lwjgl.system.MemoryUtil;
 
 import static org.lwjgl.util.shaderc.Shaderc.*;
 
@@ -25,7 +26,17 @@ public final class SpirvCompiler {
                 case COMPUTE -> shaderc_compute_shader;
                 default -> throw new IllegalArgumentException("TerraVista Render: Unsupported stage for VK: " + stage);
             };
-            long result = shaderc_compile_into_spv(compiler, source, kind, name, "main", options);
+            ByteBuffer sourceBuf = MemoryUtil.memUTF8(source, false);
+            ByteBuffer nameBuf = MemoryUtil.memUTF8(name, true);
+            ByteBuffer entryBuf = MemoryUtil.memUTF8("main", true);
+            long result;
+            try {
+                result = shaderc_compile_into_spv(compiler, sourceBuf, kind, nameBuf, entryBuf, options);
+            } finally {
+                MemoryUtil.memFree(entryBuf);
+                MemoryUtil.memFree(nameBuf);
+                MemoryUtil.memFree(sourceBuf);
+            }
             try {
                 if (shaderc_result_get_compilation_status(result) != shaderc_compilation_status_success) {
                     throw new IllegalStateException("TerraVista Render: SPIR-V compile failed for " + name + ":\n"

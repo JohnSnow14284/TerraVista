@@ -81,9 +81,9 @@ public final class TerrainPasses {
     }
 
     public static void terrainClosed(boolean useOit) {
-        if (IrisCompat.shouldYieldLod()) {
+        if (IrisCompat.shouldTickYielded()) {
             TerrainPassBridge.tickYieldedFrame();
-        } else {
+        } else if (IrisCompat.shouldRunVanillaPass()) {
             TerrainPassBridge.submitOpaque();
         }
         mainPassClosed = false;

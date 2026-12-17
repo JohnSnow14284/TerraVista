@@ -33,7 +33,13 @@
     "sodium.VisibleRegionBridge",
     "vulkan.RecordingCommandAccess",
     "vulkan.DeviceLifecycleBridge",
-    "vulkan.VulkanFeatureSetsBridge"
+    "vulkan.VulkanFeatureSetsBridge",
+    "iris.ShaderPackSourceNamesBridge",
+    "iris.ProgramSetBridge",
+    "iris.IrisPipelineBridge",
+    "iris.CommonUniformsBridge",
+    "iris.IrisSamplersBridge",
+    "iris.IrisPackLoadBridge"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -7,6 +7,7 @@ import org.lwjgl.vulkan.*;
 import static dev.terravista.render.gpu.VulkanCalls.check;
 import static org.lwjgl.system.MemoryStack.stackPush;
 import static org.lwjgl.vulkan.VK10.*;
+import static org.lwjgl.vulkan.VK11.vkGetPhysicalDeviceProperties2;
 
 /** 借用宿主设备并持有命令池与设备范围缓存。 */
 public final class VulkanDevice {
@@ -19,6 +20,7 @@ public final class VulkanDevice {
     public final DeviceCapabilities capabilities;
     public final String name;
     public final boolean sampleMaskDiscard;
+    public final int maxPushDescriptors;
     public final long commandPool;
     public final DeviceMemoryTypes memory;
     final Map<PipelineBindings.LayoutKey, Long> descriptorLayouts = new HashMap<>();
@@ -43,6 +45,11 @@ public final class VulkanDevice {
             vkGetPhysicalDeviceProperties(physicalDevice, properties);
             deviceName = properties.deviceNameString();
             vendor = properties.vendorID();
+            var pushProps = VkPhysicalDevicePushDescriptorPropertiesKHR.calloc(stack).sType$Default();
+            var props2 = VkPhysicalDeviceProperties2.calloc(stack).sType$Default().pNext(pushProps.address());
+            vkGetPhysicalDeviceProperties2(physicalDevice, props2);
+            int reportedPush = pushProps.maxPushDescriptors();
+            maxPushDescriptors = reportedPush > 0 ? reportedPush : PipelineLayouts.REQUIRED_PUSH_DESCRIPTORS;
             var create = VkCommandPoolCreateInfo.calloc(stack).sType$Default()
                     .flags(VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT).queueFamilyIndex(queueFamily);
             var handle = stack.mallocLong(1);

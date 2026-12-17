@@ -20,8 +20,20 @@ public final class TerrainPassBridge {
         submitted = false;
     }
 
+    public static boolean hasCapturedFrame() {
+        return capturedMatrices != null && origin != null;
+    }
+
+    public static ChunkRenderMatrices capturedMatrices() {
+        return capturedMatrices;
+    }
+
+    public static CameraTransform capturedOrigin() {
+        return origin;
+    }
+
     public static boolean requiresOwnPass() {
-        if (capturedMatrices == null || !GraphicsMode.nativeVulkan() || IrisCompat.shouldYieldLod()) {
+        if (capturedMatrices == null || !GraphicsMode.nativeVulkan() || !IrisCompat.shouldRunVanillaPass()) {
             return false;
         }
         if (!(AdoptedDevice.current() instanceof MinecraftDeviceAdapter)) {
@@ -34,7 +46,7 @@ public final class TerrainPassBridge {
     public static void submitOpaque() {
         if (capturedMatrices == null || submitted) return;
         submitted = true;
-        if (IrisCompat.shouldYieldLod()) return;
+        if (!IrisCompat.shouldRunVanillaPass()) return;
         var renderer = Minecraft.getInstance().gameRenderer;
         var target = renderer.mainRenderTarget();
         if (GraphicsMode.nativeVulkan() && AdoptedDevice.current() instanceof MinecraftDeviceAdapter adapter) {

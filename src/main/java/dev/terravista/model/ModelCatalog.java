@@ -44,7 +44,9 @@ public final class ModelCatalog {
     private final ConcurrentLinkedDeque<Bake> bakes = new ConcurrentLinkedDeque<>();
     private final ConcurrentLinkedDeque<ModelUpload> uploads = new ConcurrentLinkedDeque<>();
     private final ConcurrentLinkedDeque<BiomePaletteEntry> biomes = new ConcurrentLinkedDeque<>();
-    private Object2IntMap<BlockState> customIds;
+    private final int[] scratchCustomIds = new int[1 << 16];
+    private final int[] appliedCustomIds = new int[1 << 16];
+    private volatile Object2IntMap<BlockState> customIds;
     private final ClientOptions.FoliageStyle foliageStyle = ClientOptions.CONFIG.foliage();
 
     public ModelCatalog(StatePalette palette, ModelStore storage) {
@@ -60,7 +62,38 @@ public final class ModelCatalog {
         Arrays.fill(fluidModels, -1);
         request(0);
     }
+    public interface CustomIdPatcher {
+        void patch(int modelId, int customId);
+    }
+
     public void customIds(Object2IntMap<BlockState> mapping) { customIds = mapping; }
+
+    public int syncCustomIds(Object2IntMap<BlockState> mapping, CustomIdPatcher patcher) {
+        customIds = mapping;
+        if (patcher == null || mapping == null) return 0;
+        synchronized (scratchCustomIds) {
+            Arrays.fill(scratchCustomIds, -1);
+            for (int blockId = 0; blockId < blockModels.length; blockId++) {
+                int modelId = blockModels[blockId];
+                if (modelId < 0 || modelId >= scratchCustomIds.length) continue;
+                var state = palette.blockState(blockId);
+                int cid = mapping.containsKey(state) ? mapping.getInt(state) : 0;
+                if (scratchCustomIds[modelId] < 0 || (scratchCustomIds[modelId] == 0 && cid != 0)) {
+                    scratchCustomIds[modelId] = cid;
+                }
+            }
+            int patched = 0;
+            for (int modelId = 0; modelId < scratchCustomIds.length; modelId++) {
+                int cid = scratchCustomIds[modelId];
+                if (cid >= 0 && cid != appliedCustomIds[modelId]) {
+                    patcher.patch(modelId, cid);
+                    appliedCustomIds[modelId] = cid;
+                    patched++;
+                }
+            }
+            return patched;
+        }
+    }
     public boolean request(int blockId) {
         if (blockModels[blockId] != -1) return false;
         var state = palette.blockState(blockId);
@@ -148,8 +181,10 @@ public final class ModelCatalog {
         if (sources != null) biomeDependent = ModelTinting.biomeDependent(sources, state);
         int foliage = state.is(BlockTags.LEAVES) ? foliageStyle.ordinal() + 1 : 0;
         boolean waterDatum = fluid && state.getFluidState().is(FluidTags.WATER) && state.getFluidState().isSource();
+        int customId = customIds != null && customIds.containsKey(state) ? customIds.getInt(state) : 0;
         var key = new ModelDeduplication.Key(faces, fluidModel, biomeDependent || sources == null
-                ? -1 : ModelTinting.constant(sources, state, defaultBiome) | 0xFF000000, foliage, waterDatum, crossPlant);
+                ? -1 : ModelTinting.constant(sources, state, defaultBiome) | 0xFF000000,
+                foliage, waterDatum, crossPlant, customId);
         int modelId = models.find(key);
         if (modelId != -1) {
             blockModels[blockId] = modelId;
@@ -186,8 +221,7 @@ public final class ModelCatalog {
             if (sources == null) MemoryUtil.memPutInt(result.model.address + 28, -1);
             else if (!biomeDependent) MemoryUtil.memPutInt(result.model.address + 28, key.tintColour());
             else colours.attach(result, modelId, state, sources);
-            MemoryUtil.memPutInt(result.model.address + 32,
-                    customIds != null && customIds.containsKey(state) ? customIds.getInt(state) : 0);
+            MemoryUtil.memPutInt(result.model.address + 32, customId);
             TextureMipmaps.write(darkened, faces, result.texture);
             blockModels[blockId] = modelId;
             retire(blockId, "TerraVista Models: Completed bake has no pending block-state request");

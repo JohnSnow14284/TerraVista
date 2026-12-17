@@ -55,7 +55,7 @@ public final class SodiumVisibility {
     }
 
     public static int fadeOrigin(int original) {
-        if (original == -1 || IrisCompat.shouldYieldLod()) return original;
+        if (original == -1 || !IrisCompat.shouldRunVanillaPass()) return original;
         return RenderSessionAccess.current() == null ? original : -999999;
     }
 

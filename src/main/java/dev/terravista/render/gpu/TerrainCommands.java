@@ -112,6 +112,10 @@ final class TerrainCommands {
     int opaqueBudget(int capacity) { return budget(opaque, 1024, capacity); }
     int temporalBudget(int capacity) { return budget(temporal, 256, capacity); }
     int translucentBudget(int capacity) { return budget(translucent, 256, capacity); }
+    int lastOpaqueCount() { return opaque; }
+    int lastTemporalCount() { return temporal; }
+    int lastTranslucentCount() { return translucent; }
+    boolean hasReadbackCounts() { return received; }
 
     void close() {
         if (clear != null) clear.close();

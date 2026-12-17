@@ -14,9 +14,9 @@ final class PipelineLayouts {
     static final int REQUIRED_PUSH_DESCRIPTORS = 9;
 
     static long descriptors(VulkanDevice device, MemoryStack stack, List<PipelineBindings.Entry> entries, int stages) {
-        if (entries.size() > REQUIRED_PUSH_DESCRIPTORS) {
+        if (entries.size() > device.maxPushDescriptors) {
             throw new IllegalStateException("Push descriptor count " + entries.size()
-                    + " exceeds required budget " + REQUIRED_PUSH_DESCRIPTORS);
+                    + " exceeds device maxPushDescriptors " + device.maxPushDescriptors);
         }
         var key = PipelineBindings.key(entries, stages);
         Long cached = device.descriptorLayouts.get(key);

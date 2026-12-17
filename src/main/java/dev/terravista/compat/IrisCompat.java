@@ -33,12 +33,15 @@ public final class IrisCompat {
     private static volatile boolean modPresent;
     private static volatile boolean coreAvailable;
     private static volatile String unavailableReason;
+    private static volatile boolean bridgeActive;
     private static volatile String lastLoggedSummary;
     private static volatile String lastLoggedOptionalSummary;
 
     private static MethodHandle shaderPackInUse;
     private static MethodHandle renderingShadowPass;
     private static MethodHandle reverseZDuringShaders;
+    private static volatile MethodHandle blockStateIdsHandle;
+    private static volatile boolean blockStateIdsLookupFailed;
     private static boolean shadowPassWarned;
     private static boolean reverseZWarned;
     private static int minorApiRevision = -1;
@@ -209,10 +212,80 @@ public final class IrisCompat {
         }
     }
 
-    /** 光影开启或 Iris 核心状态不可用时，均让出远景提交与宿主通道干预。 */
+    /** 由 Iris 桥接层声明当前是否启用分阶段协议绘制。 */
+    public static void setBridgeActive(boolean active) {
+        bridgeActive = active;
+    }
+
+    public static RenderIntegrationMode renderMode() {
+        return switch (status()) {
+            case ABSENT, INACTIVE -> RenderIntegrationMode.VANILLA;
+            case ACTIVE -> bridgeActive ? RenderIntegrationMode.IRIS_BRIDGE : RenderIntegrationMode.YIELDED;
+            case UNAVAILABLE -> RenderIntegrationMode.YIELDED;
+        };
+    }
+
+    /** 原版通道、雾替换与曲率着色在非 VANILLA 模式下均让出宿主控制。 */
     public static boolean shouldYieldLod() {
-        var current = status();
-        return current == Status.ACTIVE || current == Status.UNAVAILABLE;
+        return renderMode() != RenderIntegrationMode.VANILLA;
+    }
+
+    public static boolean shouldRunVanillaPass() {
+        return renderMode() == RenderIntegrationMode.VANILLA;
+    }
+
+    public static boolean shouldCollectVisibility() {
+        return renderMode() != RenderIntegrationMode.YIELDED && !isRenderingShadowPass();
+    }
+
+    public static boolean shouldTickYielded() {
+        return renderMode() == RenderIntegrationMode.YIELDED;
+    }
+
+    /** 在 Iris 已加载时尝试将当前光影包的 BlockState 材质映射写入模型服务。 */
+    public static void applyMaterialIds(java.util.function.Consumer<it.unimi.dsi.fastutil.objects.Object2IntMap<net.minecraft.world.level.block.state.BlockState>> consumer) {
+        if (!modPresent || consumer == null) return;
+        var mapping = fetchCurrentBlockStateIds();
+        if (mapping != null) {
+            consumer.accept(mapping);
+        }
+    }
+
+    public static int currentMaterialMapIdentity() {
+        var mapping = fetchCurrentBlockStateIds();
+        return mapping == null ? 0 : System.identityHashCode(mapping);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static it.unimi.dsi.fastutil.objects.Object2IntMap<net.minecraft.world.level.block.state.BlockState> fetchCurrentBlockStateIds() {
+        if (!modPresent || blockStateIdsLookupFailed) return null;
+        MethodHandle handle = blockStateIdsHandle;
+        if (handle == null) {
+            synchronized (IrisCompat.class) {
+                handle = blockStateIdsHandle;
+                if (handle == null && !blockStateIdsLookupFailed) {
+                    try {
+                        Class<?> hostClass = Class.forName("dev.terravista.compat.iris.IrisBridgeHost");
+                        handle = MethodHandles.publicLookup().findStatic(
+                                hostClass,
+                                "currentBlockStateIds",
+                                MethodType.methodType(it.unimi.dsi.fastutil.objects.Object2IntMap.class));
+                        blockStateIdsHandle = handle;
+                    } catch (Throwable failure) {
+                        blockStateIdsLookupFailed = true;
+                        ModLog.warn("Compat: Failed to resolve Iris material IDs accessor.", failure);
+                        return null;
+                    }
+                }
+            }
+        }
+        if (handle == null) return null;
+        try {
+            return (it.unimi.dsi.fastutil.objects.Object2IntMap<net.minecraft.world.level.block.state.BlockState>) handle.invokeExact();
+        } catch (Throwable failure) {
+            ModLog.warn("Compat: Failed to fetch Iris material IDs.", failure);
+            return null;
+        }
     }
 
     public static boolean isLoaded() {
@@ -260,7 +333,8 @@ public final class IrisCompat {
         return switch (status()) {
             case ABSENT -> "not loaded";
             case INACTIVE -> "loaded (v0." + rev + ", shaders OFF)";
-            case ACTIVE -> "loaded (v0." + rev + ", shaders ON, LOD yielded)";
+            case ACTIVE -> "loaded (v0." + rev + ", shaders ON, "
+                    + (bridgeActive ? "Iris bridge)" : "LOD yielded)");
             case UNAVAILABLE -> "unavailable ("
                     + (unavailableReason == null ? "unknown error" : unavailableReason)
                     + ", LOD yielded)";

@@ -58,6 +58,11 @@ dependencies {
     sodiumDistribution sodiumArtifact
     compileOnly files(fileTree(layout.buildDirectory.dir('sodium-api')) { include '*.jar' }).builtBy(extractSodium)
     runtimeOnly sodiumArtifact
+    def irisJar = file(project.iris_jar)
+    if (!irisJar.isFile()) {
+        throw new GradleException('Iris JAR not found: ' + irisJar + '. Set -Piris_jar=/path/to/iris-neoforge.jar')
+    }
+    compileOnly files(irisJar)
     compileOnly "maven.modrinth:lithium:${lithium_version}"
     compileOnly "maven.modrinth:chunky:${chunky_version}"
 

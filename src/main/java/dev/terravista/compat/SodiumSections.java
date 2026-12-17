@@ -22,7 +22,7 @@ public final class SodiumSections {
     }
 
     public static void beginVisibility() {
-        if (IrisCompat.isRenderingShadowPass() || IrisCompat.shouldYieldLod()) {
+        if (!IrisCompat.shouldCollectVisibility()) {
             SodiumVisibility.setCollecting(false);
             return;
         }

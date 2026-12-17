@@ -5,6 +5,7 @@ import dev.terravista.model.ModelStore;
 import dev.terravista.model.BlendedTints;
 import dev.terravista.model.TextureMipmaps;
 import dev.terravista.render.DeviceBuffer;
+import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.vulkan.VkSamplerCreateInfo;
 import static dev.terravista.render.gpu.VulkanCalls.check;
 import static org.lwjgl.system.MemoryStack.stackPush;
@@ -63,6 +64,13 @@ public final class GpuModelTable implements ModelStore {
         atlas = image;
         sampler = createdSampler;
     }
+    public void updateCustomId(int modelId, int customId) {
+        if (modelId < 0 || modelId >= (1 << 16)) return;
+        long offset = (long) modelId * ModelStore.MODEL_BYTES + 32L;
+        long pointer = uploads.upload(models, offset, 4L);
+        MemoryUtil.memPutInt(pointer, customId);
+    }
+
     @Override public DeviceBuffer modelBuffer() { return models; }
     @Override public DeviceBuffer colourBuffer() { return colours; }
     @Override public void beginTextures() { textures.begin(); }

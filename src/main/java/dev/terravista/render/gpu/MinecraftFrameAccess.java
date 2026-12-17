@@ -1,7 +1,9 @@
 package dev.terravista.render.gpu;
 
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.vulkan.VulkanConst;
+import com.mojang.renderpearl.backend.vulkan.VulkanGpuBuffer;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTextureView;
 import net.minecraft.client.Minecraft;
@@ -20,6 +22,10 @@ public final class MinecraftFrameAccess {
 
     public static long view(GpuTextureView texture) {
         return ((VulkanGpuTextureView) texture).vkImageView();
+    }
+
+    public static long buffer(GpuBuffer buffer) {
+        return ((VulkanGpuBuffer) buffer).vkBuffer();
     }
 
     public static int format(GpuTextureView texture) {
